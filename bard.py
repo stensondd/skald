@@ -14,6 +14,8 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 # Usage:
 #   python bard.py <playlist url> [<playlist url> ...]
 #   python bard.py playlists.txt            (one URL per line; blank lines and # comments ignored)
+#   python bard.py --browser                (every YouTube playlist open in your browser tabs;
+#                                            needs skald-tabs-extension loaded, see browser_tabs.py)
 #   python bard.py                          (uses DEFAULT_SONGS below)
 #
 # The deck opens on a home screen with one key per playlist:
@@ -74,10 +76,17 @@ _drawn = {}     # (deck id, key) -> (what the key shows, status) last drawn, to 
 # ---------------------------------------------------------------------------
 
 def read_playlist_args(args):
-    """Expands command-line arguments into a list of URLs; a .txt argument is read one URL per line."""
+    """Expands command-line arguments into a list of URLs; a .txt argument is read one URL per line,
+    and --browser adds every YouTube playlist open in a browser tab."""
     urls = []
     for arg in args:
-        if arg.lower().endswith(".txt"):
+        if arg.lower() in ("--browser", "-b"):
+            import browser_tabs
+            found = browser_tabs.open_playlist_urls()
+            if not found:
+                print("No YouTube playlists found in your open browser tabs.")
+            urls.extend(u for u in found if u not in urls)
+        elif arg.lower().endswith(".txt"):
             with open(arg, encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
