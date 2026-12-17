@@ -135,9 +135,13 @@ def thumbnail_path(video_id):
         thumb_url = "https://i.ytimg.com/vi/{}/mqdefault.jpg".format(video_id)
         try:
             urllib.request.urlretrieve(thumb_url, path)
-        except Exception as e:
-            print("Could not download thumbnail for {}: {}".format(video_id, e))
-            return os.path.join(ASSETS_PATH, "Released.png")
+        except Exception:
+            # Ignore failed downloads; the key is just drawn without a thumbnail.
+            try:
+                os.remove(path)  # don't leave a partial file behind
+            except OSError:
+                pass
+            return None
     return path
 
 
@@ -248,10 +252,14 @@ def render_key_image(deck, icon_filename, status=None, title=None):
     key = (deck.id(), icon_filename, status, title)
     if key not in _image_cache:
         key_width, key_height = deck.key_image_format()['size']
+        image = None
         if icon_filename:
-            image = Image.open(icon_filename).convert("RGB")
-            image = crop_to_square(image).resize((key_width, key_height))
-        else:
+            try:
+                image = Image.open(icon_filename).convert("RGB")
+                image = crop_to_square(image).resize((key_width, key_height))
+            except Exception:
+                image = None  # missing/corrupt image: fall back to a blank key
+        if image is None:
             image = PILHelper.create_key_image(deck)
         if title is not None:
             image = ImageEnhance.Brightness(image).enhance(0.45)
